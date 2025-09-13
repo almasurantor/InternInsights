@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Resume - ScrapeApply{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+    <div style="text-align: center; margin-bottom: 40px;">
+        <h2 style="color: #333; font-size: 2.2rem; margin-bottom: 15px;">Upload Your Resume</h2>
+        <p style="color: #666; font-size: 1.1rem;">Get AI-powered feedback on your resume against internship postings</p>
+    </div>
+
+    <div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.15);">
+        <form id="uploadForm" method="POST" action="/upload" enctype="multipart/form-data" style="display: grid; gap: 25px;">
+            <div style="display: grid; gap: 15px;">
+                <label style="font-weight: 600; color: #2c3e50; font-size: 1.1rem; display: flex; align-items: center; gap: 10px;">
+                    Resume (PDF)
+                </label>
+                <div style="position: relative;">
+                    <input type="file" name="resume_file" accept=".pdf" required 
+                           style="width: 100%; padding: 15px; border: 2px dashed #667eea; border-radius: 10px; background: white; font-size: 1rem; transition: all 0.3s ease;"
+                           onchange="updateFileName(this, 'resume-name')"
+                           onfocus="this.style.borderColor='#4facfe'"
+                           onblur="this.style.borderColor='#667eea'">
+                    <div id="resume-name" style="margin-top: 8px; color: #666; font-size: 0.9rem; font-style: italic;"></div>
+                </div>
+            </div>
+            <div style="display: grid; gap: 15px;">
+                <label for="job_link" style="font-weight: 600; color: #2c3e50; font-size: 1.1rem; display: flex; align-items: center; gap: 10px;">
+                    Internship Posting Link
+                </label>
+                <input type="url" id="job_link" name="job_link" placeholder="https://example.com/job" required style="width: 100%; padding: 15px; border: 2px dashed #667eea; border-radius: 10px; background: white; font-size: 1rem; transition: all 0.3s ease;">
+            </div>
+            <button type="submit" class="btn" style="width: 100%; padding: 18px; font-size: 1.2rem; margin-top: 20px;">
+                Upload & Analyze
+            </button>
+        </form>
+    </div>
+
+    <div id="results" style="margin-top: 40px; display: none;">
+        <div style="background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
+            <h3 style="color: #333; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                AI Analysis Results
+            </h3>
+            <div id="feedback" style="background: #f8f9fa; padding: 20px; border-radius: 10px; border-left: 4px solid #4facfe; white-space: pre-wrap; line-height: 1.6;"></div>
+        </div>
+    </div>
+
+    <div class="loading">
+        <div class="spinner"></div>
+        <p>Analyzing your resume... This may take a moment.</p>
+    </div>
+
+    <div style="margin-top: 40px; padding: 25px; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); border-radius: 15px;">
+        <h3 style="color: #2c3e50; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+            Tips for Best Results
+        </h3>
+        <ul style="color: #555; line-height: 1.8; padding-left: 20px;">
+            <li>Upload your resume in PDF format for best OCR accuracy</li>
+            <li>Paste the full job posting link for the internship you want to check</li>
+            <li>Ensure your resume is well-formatted and text is clearly readable</li>
+            <li>The AI will analyze alignment between your skills and job requirements</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    function updateFileName(input, displayId) {
+        const display = document.getElementById(displayId);
+        if (input.files.length > 0) {
+            display.textContent = `Selected: ${input.files[0].name}`;
+            display.style.color = '#4facfe';
+        } else {
+            display.textContent = '';
+        }
+    }
+
+    // Autofill job link from query parameter if present
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const jobLink = urlParams.get('link');
+        if (jobLink) {
+            document.getElementById('job_link').value = jobLink;
+        }
+    });
+
+    document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData();
+        formData.append('resume_file', document.querySelector('input[name="resume_file"]').files[0]);
+        formData.append('job_link', document.getElementById('job_link').value);
+        const results = document.getElementById('results');
+        const feedback = document.getElementById('feedback');
+        showLoading();
+        results.style.display = 'none';
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            if (data.gemini_feedback) {
+                feedback.textContent = data.gemini_feedback;
+                results.style.display = 'block';
+                showAlert('Analysis completed successfully!', 'success');
+                results.scrollIntoView({ behavior: 'smooth' });
+            } else if (data.error) {
+                showAlert(data.error, 'error');
+            } else {
+                showAlert('Upload completed but no feedback received', 'error');
+            }
+        } catch (error) {
+            showAlert('Upload failed. Please try again.', 'error');
+        } finally {
+            hideLoading();
+        }
+    });
+</script>
+
+<style>
+    .file-upload {
+        position: relative;
+        overflow: hidden;
+        display: inline-block;
+        width: 100%;
+    }
+    .file-upload input[type=file] {
+        position: absolute;
+        left: -9999px;
+    }
+    .file-upload-label {
+        display: block;
+        padding: 15px;
+        border: 2px dashed #667eea;
+        border-radius: 10px;
+        background: white;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .file-upload-label:hover {
+        border-color: #4facfe;
+        background: #f8f9ff;
+    }
+    @media (max-width: 768px) {
+        .main-content {
+            padding: 20px;
+        }
+        div[style*="padding: 40px"] {
+            padding: 25px !important;
+        }
+    }
+</style>
+{% endblock %}

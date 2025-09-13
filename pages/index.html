@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="text-align: center; margin-bottom: 60px;">
+    <div style="margin-bottom: 40px;">
+        <h1 id="typing-text" style="font-size: 3rem; font-weight: 700; color: #333; min-height: 120px; display: flex; align-items: center; justify-content: center; margin: 0;">
+            <span id="typed-content"></span><span id="cursor" style="animation: blink 1s infinite;">|</span>
+        </h1>
+    </div>
+    <div style="max-width: 600px; margin: 0 auto; margin-bottom: 50px;">
+        <p style="font-size: 1.3rem; color: #666; line-height: 1.6; margin-bottom: 30px;">
+            Your automated internship hunting companion. We scrape the latest opportunities and send them straight to your inbox.
+        </p>
+        <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;">
+            <a href="/internships" class="btn" style="font-size: 1.1rem; padding: 15px 30px;">
+                Browse Internships
+            </a>
+            <a href="/upload" class="btn btn-secondary" style="font-size: 1.1rem; padding: 15px 30px;">
+                Get Resume Help
+            </a>
+            <button id="scrape-jobs-btn" class="btn btn-success" style="font-size: 1.1rem; padding: 15px 30px;">Scrape jobs</button>
+        </div>
+    </div>
+</div>
+
+<form id="notify-form" method="POST" action="/send-notification-with-email" style="max-width:400px;margin:30px auto 0;display:flex;gap:10px;justify-content:center;">
+    <input type="email" name="email" placeholder="Enter your email for notifications" required style="flex:1;padding:10px;font-size:1rem;border:1px solid #ccc;border-radius:4px;">
+    <button type="submit" class="btn btn-success" style="padding:10px 20px;font-size:1rem;">Notify Me</button>
+</form>
+
+<div class="stats">
+    <div class="stat-card">
+        <div class="stat-number" id="internship-count">{{ internships|length }}</div>
+        <div class="stat-label">Available Internships</div>
+    </div>
+</div>
+
+<div id="scrape-msg" class="mt-3" style="text-align:center;font-size:1.1rem;color:#2563eb;"></div>
+
+<div class="loading">
+    <div class="spinner"></div>
+    <p>Processing...</p>
+</div>
+
+<style>
+    @keyframes blink {
+        0%, 50% { opacity: 1; }
+        51%, 100% { opacity: 0; }
+    }
+    @media (max-width: 768px) {
+        #typing-text {
+            font-size: 2rem !important;
+            min-height: 80px !important;
+        }
+        .btn {
+            display: block;
+            margin: 10px 0;
+            width: 100%;
+        }
+    }
+</style>
+
+<script>
+    const text = "Let's Secure the Bag with a 2026 Internship";
+    const typedContent = document.getElementById('typed-content');
+    let charIndex = 0;
+    let isDeleting = false;
+    let isPaused = false;
+    function typeWriter() {
+        if (isPaused) {
+            setTimeout(typeWriter, 2000);
+            isPaused = false;
+            isDeleting = true;
+            return;
+        }
+        if (isDeleting) {
+            typedContent.textContent = text.substring(0, charIndex - 1);
+            charIndex--;
+            if (charIndex === 0) {
+                isDeleting = false;
+                setTimeout(typeWriter, 500);
+                return;
+            }
+            setTimeout(typeWriter, 50);
+        } else {
+            typedContent.textContent = text.substring(0, charIndex + 1);
+            charIndex++;
+            if (charIndex === text.length) {
+                isPaused = true;
+                setTimeout(typeWriter, 1500);
+                return;
+            }
+            setTimeout(typeWriter, 100);
+        }
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(typeWriter, 1000);
+    });
+    // Scrape jobs button fetches /scrape and updates counter
+    document.addEventListener('DOMContentLoaded', function() {
+        const btn = document.getElementById('scrape-jobs-btn');
+        const count = document.getElementById('internship-count');
+        const msg = document.getElementById('scrape-msg');
+        btn.addEventListener('click', async function() {
+            btn.disabled = true;
+            msg.textContent = 'Scraping jobs...';
+            try {
+                const res = await fetch('/scrape');
+                const data = await res.json();
+                if (data.message) {
+                    // Try to extract number of new jobs from message
+                    const match = data.message.match(/(\d+)/);
+                    if (match) {
+                        let newJobs = parseInt(match[1], 10);
+                        let current = parseInt(count.textContent, 10);
+                        count.textContent = current + newJobs;
+                        msg.textContent = `Scraped ${newJobs} new jobs!`;
+                    } else {
+                        msg.textContent = data.message;
+                    }
+                } else {
+                    msg.textContent = 'No new jobs found.';
+                }
+            } catch (e) {
+                msg.textContent = 'Error scraping jobs.';
+            }
+            btn.disabled = false;
+        });
+    });
+</script>
+{% endblock %}
